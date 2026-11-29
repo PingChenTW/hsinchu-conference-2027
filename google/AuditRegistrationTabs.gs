@@ -177,11 +177,25 @@ function auditRegistrationTabs() {
     if (!list.length) {issue("金額查詢表缺對應明細",line);return;}
     const active=list.filter(v=>v[2]==="有效");
     const expected=sum(active,41), shown=amount(r[8]);
-    if (shown!==expected) issue(active.length ? "有效報名兩表金額不同" : "已排除回覆在查詢表仍列金額",
-      line+"／原始回覆第 "+ids[0]+" 列：查詢表 "+(Number.isFinite(shown)?shown:"非金額")+"，有效明細 "+expected+" 元");
+    if (shown===expected) return;
+    const reference = line+"／原始回覆第 "+ids[0]+" 列";
+    const billAmount = Number.isFinite(shown) ? shown+" 元" : "非金額";
+    if (active.length > 1) {
+      const fees = active.map(row => row[41]);
+      if (fees.every(fee => fee === shown)) {
+        messages.push(reference+"：查詢表 "+billAmount+" 與每一筆有效拆單相符。"+
+          active.length+" 筆各 "+billAmount+"，合計 "+expected+" 元。");
+      } else {
+        issue("拆單金額需逐筆核對", reference+"：查詢表 "+billAmount+
+          "，各筆有效明細 "+fees.join("、")+" 元，合計 "+expected+" 元");
+      }
+      return;
+    }
+    issue(active.length ? "有效報名兩表金額不同" : "已排除回覆在查詢表仍列金額",
+      reference+"：查詢表 "+billAmount+"，有效明細 "+expected+" 元");
   });
   for (const r of byForm.keys()) if (!seen.has(r)) issue("原始回覆未在金額查詢表唯一對應","回覆第 "+r+" 列");
-  messages.push("讀取 "+tabs.length+" 個已知分頁，明細 "+all.length+" 列，有效 "+valid.length+" 列。");
+  messages.unshift("讀取 "+tabs.length+" 個已知分頁，明細 "+all.length+" 列，有效 "+valid.length+" 列。");
   for (const [kind,item] of problems) messages.push(kind+"（"+item.count+"）："+item.examples.join("｜"));
   if (!problems.size) messages.push("本次核對項目未發現差異。");
   messages.forEach(m=>console.log(m));
