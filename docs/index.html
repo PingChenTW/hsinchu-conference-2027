@@ -9,6 +9,15 @@
 <body><header><div class="wrap"><p>新竹市召會</p><h1>2027 相調特會</h1><p>2 月 20 日（週六）至 2 月 21 日（主日）</p></div></header>
 <main class="wrap"><section class="lookup" aria-labelledby="lookup-title"><h2 id="lookup-title">報名與費用查詢</h2>
 <label for="group">選擇大組</label><select id="group" disabled><option value="">請選擇大組</option></select>
+<section id="headcounts" class="headcounts" aria-labelledby="headcount-title" hidden>
+<h3 id="headcount-title"></h3>
+<dl id="headcount-values" hidden>
+  <div><dt>兩天不重複</dt><dd><span id="people-unique"></span> <small>人</small></dd></div>
+  <div><dt>週六參加</dt><dd><span id="people-sat"></span> <small>人</small></dd></div>
+  <div><dt>主日參加</dt><dd><span id="people-sun"></span> <small>人</small></dd></div>
+</dl>
+<p id="headcount-note" class="muted" hidden>人數統計暫未提供。</p>
+</section>
 <div id="filters" hidden><fieldset><legend>參加日期</legend><div class="days">
 <label><input type="radio" name="day" value="sat" checked><span>只參加週六</span></label>
 <label><input type="radio" name="day" value="both"><span>週六、主日都參加</span></label>

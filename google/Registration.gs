@@ -12,27 +12,46 @@ function publicDistrict(value) {
   const s=String(value||"").normalize("NFKC").replace(/\s/g,"");
   return /^(?:\d{1,3}區?|青[一二三四五六七八]區?|[一二三四五六七八]大組)$/.test(s)?s:"待核對";
 }
+function readCount(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (String(value).trim() === "") return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 function project(values,requestedGroup) {
   if (!values.length) throw Error("缺少欄名");
   const positions=Object.fromEntries(REQUIRED.map(h=>[h,values[0].indexOf(h)]));
   if (Object.values(positions).includes(-1)) throw Error("費用工作表欄位有變更");
+  const uniqueColumn = values[0].indexOf("不重複總人數");
+  let headcounts = uniqueColumn < 0 ? null : {unique:0, sat:0, sun:0};
   const available = new Set();
   const rows = [];
   for (const row of values.slice(1)) {
     const get=(h)=>row[positions[h]];
     if (get("資料狀態")!=="有效") continue;
     const numeric=(h)=>{
-      const raw=get(h);
-      if (raw==null || String(raw).trim()==="") throw Error("缺少人數或金額");
-      const n=Number(raw);
-      if (!Number.isSafeInteger(n)||n<0) throw Error("人數或金額格式需核對");
+      const n = readCount(get(h));
+      if (n === null) throw Error("人數或金額需核對");
       return n;
     };
     const groupIndex=GROUP_NAMES.indexOf(get("所屬大組"));
     if(groupIndex<0)throw Error("有未識別的大組");
     const id="g"+(groupIndex+1);
     available.add(id);
-    if(id!==requestedGroup)continue;
+    if (requestedGroup && id !== requestedGroup) continue;
+    if (headcounts) {
+      const unique = readCount(row[uniqueColumn]);
+      const sat = readCount(get("週六報名總人數"));
+      const sun = readCount(get("主日報名總人數"));
+      if (unique === null || sat === null || sun === null) {
+        headcounts = null;
+      } else {
+        headcounts.unique += unique;
+        headcounts.sat += sat;
+        headcounts.sun += sun;
+      }
+    }
+    if (!requestedGroup) continue;
     function fees(day){
       const people=numeric(day+"報名總人數"), seats=numeric(day+"搭車需車位數");
       const meals=numeric(day+"葷便當")+numeric(day+"素便當");
@@ -46,9 +65,9 @@ function project(values,requestedGroup) {
   }
   if (requestedGroup) {
     rows.sort((a,b)=>a.district.localeCompare(b.district,"zh-Hant",{numeric:true})||a.name.localeCompare(b.name,"zh-Hant"));
-    return {rows};
+    return {rows, headcounts};
   }
-  return {groups: GROUP_NAMES.map((label,i)=>({id:"g"+(i+1),label})).filter(g=>available.has(g.id))};
+  return {headcounts, groups: GROUP_NAMES.map((label,i)=>({id:"g"+(i+1),label})).filter(g=>available.has(g.id))};
 }
 
 /** Run once in the Apps Script project bound to the original Google spreadsheet. */

@@ -56,34 +56,62 @@ function render() {
     entry.append(summary,panel);result.append(entry);
   });
 }
-async function loadGroup() {
-  const id = group.value, request = ++sequence;
-  rows=[];result.replaceChildren();filters.hidden=true;retry.hidden=true;
-  if (!id) {statusLine.textContent="請先選擇大組。";return;}
-  statusLine.textContent="正在讀取名單…";
-  try {
-    const data=await read(id);
-    if(request!==sequence)return;
-    if (!Array.isArray(data.rows)) throw Error("invalid group");
-    rows=data.rows;filters.hidden=false;render();
-  } catch {if(request===sequence){statusLine.textContent="名單暫時無法讀取。";retry.hidden=false;}}
-}
-async function init() {
-  retry.hidden=true;
-  if (!window.ROSTER_ENDPOINT) {
-    statusLine.textContent="Google 試算表查詢服務尚未啟用。";return;
-  }
-  try {
-    const index=await read("");
-    if (!Array.isArray(index.groups) || !index.groups.length) throw Error("invalid index");
-    for (const item of index.groups) {
-      if (!/^g[1-8]$/.test(item.id)) throw Error("invalid group");
-      group.add(new Option(item.label,item.id));
+function showHeadcounts(scope, counts) {
+  const keys = ["unique", "sat", "sun"];
+  const valid = counts != null && keys.every(key =>
+    Number.isSafeInteger(counts[key]) && counts[key] >= 0
+  );
+  byId("headcount-title").textContent = scope + "報名人數";
+  if (valid) {
+    for (const key of keys) {
+      byId("people-" + key).textContent = counts[key].toLocaleString("zh-TW");
     }
-    byId("source").textContent="名單來源：Google 試算表";
-    group.disabled=false;statusLine.textContent="請先選擇大組。";
-  } catch {statusLine.textContent="大組清單暫時無法讀取。";retry.hidden=false;}
+  }
+  byId("headcount-values").hidden = !valid;
+  byId("headcount-note").hidden = valid;
+  byId("headcounts").hidden = false;
 }
-group.addEventListener("change",loadGroup);
-document.querySelectorAll('input[name="day"]').forEach(input=>input.addEventListener("change",render));
-retry.addEventListener("click",()=>group.disabled?init():loadGroup());init();
+
+async function loadScope() {
+  const id = group.value, request = ++sequence;
+  rows = [];
+  result.replaceChildren();
+  filters.hidden = true;
+  retry.hidden = true;
+  byId("headcounts").hidden = true;
+  if (!window.ROSTER_ENDPOINT) {
+    statusLine.textContent = "Google 試算表查詢服務尚未啟用。";
+    return;
+  }
+  statusLine.textContent = id ? "正在讀取名單與人數…" : "正在讀取全召會人數…";
+  try {
+    const data = await read(id);
+    if (request !== sequence) return;
+    if (!id) {
+      if (!Array.isArray(data.groups)) throw Error("invalid index");
+      const options = data.groups.map(item => {
+        if (!/^g[1-8]$/.test(item.id)) throw Error("invalid group");
+        return new Option(item.label, item.id);
+      });
+      group.replaceChildren(new Option("請選擇大組", ""), ...options);
+      group.disabled = options.length === 0;
+      showHeadcounts("全召會", data.headcounts);
+      statusLine.textContent = options.length ? "請先選擇大組。" : "目前沒有有效報名。";
+    } else {
+      if (!Array.isArray(data.rows)) throw Error("invalid group");
+      rows = data.rows;
+      showHeadcounts(group.selectedOptions[0].textContent, data.headcounts);
+      filters.hidden = false;
+      render();
+    }
+    byId("source").textContent = "名單來源：Google 試算表";
+  } catch {
+    if (request !== sequence) return;
+    statusLine.textContent = id ? "名單暫時無法讀取。" : "大組清單暫時無法讀取。";
+    retry.hidden = false;
+  }
+}
+group.addEventListener("change", loadScope);
+document.querySelectorAll('input[name="day"]').forEach(input => input.addEventListener("change", render));
+retry.addEventListener("click", loadScope);
+loadScope();
