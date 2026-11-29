@@ -12,10 +12,83 @@ function publicDistrict(value) {
   const s=String(value||"").normalize("NFKC").replace(/\s/g,"");
   return /^(?:\d{1,3}區?|青[一二三四五六七八]區?|[一二三四五六七八]大組)$/.test(s)?s:"待核對";
 }
-function project(values,requestedGroup) {
+function cleanCompanion(value) {
+  return String(value == null ? "" : value).normalize("NFKC").trim().replace(/\s+/g, " ");
+}
+
+function isListedName(name) {
+  return !/^(?:[—–-]*|0|無|否|沒有|不適用|無同行(?:者|兒童|小孩)?|N\/?A)$/i.test(name);
+}
+
+// CJK names may be space-separated. Keep spaces inside an English name.
+function listedNames(value) {
+  return String(value || "").split(/[、，；;\r\n]+/).flatMap(part => {
+    const name = cleanCompanion(part);
+    if (!isListedName(name)) return [];
+    const words = name.split(/[ ,]+/);
+    return words.every(word => /^\p{Script=Han}{2,}$/u.test(word)) ? words : [name];
+  });
+}
+
+function childNamesOnRow(value, count, sourceRow, readNames) {
+  const combined = cleanCompanion(value);
+  if (!isListedName(combined)) return [];
+  const parts = listedNames(value);
+  if (parts.length === count) return parts;
+  // Ambiguous spaces can separate names or be part of a name. Check the
+  // original fields only when their joined text matches this specific fee row.
+  const named = Number.isSafeInteger(sourceRow) && sourceRow >= 2 && readNames
+    ? readNames(sourceRow).map(cleanCompanion).filter(Boolean) : [];
+  return named.length && named.join(" ") === combined ? named.filter(isListedName) : ["待核對"];
+}
+
+function publicCompanions(lists) {
+  const seen = new Set(), masked = [];
+  for (const list of lists) {
+    for (const name of list) {
+      if (seen.has(name)) continue;
+      const valid = name !== "待核對" && /^[\p{L}][\p{L}\p{M} .'’·,-]*$/u.test(name);
+      masked.push(valid ? maskName(name) : "待核對");
+    }
+    // Repeated mentions in another field refer to the same written name.
+    // Keep entries in this field distinct even if their public masks match.
+    for (const name of list) seen.add(name);
+  }
+  return masked;
+}
+
+function formChildNameReader(book) {
+  let readRow;
+  return sourceRow => {
+    if (!readRow) {
+      readRow = () => [];
+      const form = book.getSheetByName("表單回覆 1");
+      if (form && form.getLastRow() >= 2) {
+        const headers = form.getRange(1, 1, 1, form.getLastColumn()).getDisplayValues()[0];
+        const columns = headers.flatMap((label, i) =>
+          /^【兒童[1-3]】姓名$/.test(String(label).replace(/\s/g, "")) ? [i] : []);
+        if (columns.length) {
+          const first = Math.min(...columns), last = Math.max(...columns);
+          const names = form.getRange(2, first + 1, form.getLastRow() - 1, last - first + 1).getDisplayValues();
+          readRow = number => {
+            const row = names[number - 2];
+            return row ? columns.map(column => row[column - first]) : [];
+          };
+        }
+      }
+    }
+    return readRow(sourceRow);
+  };
+}
+
+function project(values,requestedGroup,readNames) {
   if (!values.length) throw Error("缺少欄名");
   const positions=Object.fromEntries(REQUIRED.map(h=>[h,values[0].indexOf(h)]));
   if (Object.values(positions).includes(-1)) throw Error("費用工作表欄位有變更");
+  const headers = values[0];
+  const groupNamesCol = headers.indexOf("同行者姓名"), adultCol = headers.indexOf("同行成人姓名");
+  const childCol = headers.indexOf("同行兒童姓名"), sourceCol = headers.indexOf("原始列號");
+  const schoolCol = headers.indexOf("登錄學齡童"), preschoolCol = headers.indexOf("登錄學齡前");
   const available = new Set();
   const rows = [];
   for (const row of values.slice(1)) {
@@ -42,7 +115,13 @@ function project(values,requestedGroup) {
     const sat=fees("週六"),sun=fees("主日"),total=numeric("💰 應繳總金額");
     const sum=p=>p?p[0]*400+p[1]*150:0;
     if ((!sat&&!sun) || sum(sat)+sum(sun)!==total)throw Error("日期或應繳金額需核對");
-    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total});
+    const childCount = Number(row[schoolCol]) + Number(row[preschoolCol]);
+    const companions = publicCompanions([
+      listedNames(row[groupNamesCol]),
+      listedNames(row[adultCol]),
+      childNamesOnRow(row[childCol], childCount, Number(row[sourceCol]), readNames)
+    ]);
+    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total,companions});
   }
   if (requestedGroup) {
     rows.sort((a,b)=>a.district.localeCompare(b.district,"zh-Hant",{numeric:true})||a.name.localeCompare(b.name,"zh-Hant"));
@@ -120,7 +199,7 @@ function doGet(event) {
     if (!sourceId) return reply({error:"查詢服務尚未設定"});
     const book = SpreadsheetApp.openById(sourceId);
     const sheet = book.getSheetByName("💰 費用與統計明細");
-    const result = project(sheet.getDataRange().getValues(), group);
+    const result = project(sheet.getDataRange().getValues(), group, formChildNameReader(book));
     result.headcounts = readOverviewHeadcounts(book, group);
     return reply(result);
   } catch (_) {return reply({error:"名單暫時無法讀取"});}

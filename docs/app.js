@@ -53,7 +53,12 @@ function render() {
     function sync() {toggle.textContent=panel.hidden?"展開":"收合";toggle.setAttribute("aria-expanded",String(!panel.hidden));toggle.setAttribute("aria-label",toggle.textContent+row.name+"的費用明細");}
     toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;sync();});sync();
     summary.append(el("span",row.district),el("strong",row.name),el("strong",dollars(row.total),"money"),toggle);
-    entry.append(summary,panel);result.append(entry);
+    entry.append(summary);
+    if (Array.isArray(row.companions) && row.companions.length) {
+      entry.append(el("p", "同行者：" + row.companions.join("、"), "companions"));
+    }
+    entry.append(panel);
+    result.append(entry);
   });
 }
 function showHeadcounts(scope, counts) {

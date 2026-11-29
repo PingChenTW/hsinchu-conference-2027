@@ -11,3 +11,6 @@
 .headcounts dd{margin:.15rem 0 0;font-size:clamp(1.35rem,5vw,1.9rem);color:#164c48;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}
 .headcounts small{font-size:.8rem;font-weight:400}
 .headcounts p{margin:.2rem 0;font-size:.9rem}
+
+.companions{margin:0;padding:0 1rem .65rem;color:#405b54;font-size:.9rem;overflow-wrap:anywhere}
+@media(max-width:460px){.companions{padding:0 .5rem .55rem}}
