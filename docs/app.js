@@ -24,9 +24,19 @@ async function read(groupId) {
 }
 function breakdown(row) {
   const panel = el("div",undefined,"breakdown");
-  for (const [name,fees,meal] of [["週六 2/20",row.sat,"晚餐"],["主日 2/21",row.sun,"午餐"]]) {
+  for (const [day,name,meal] of [["sat","週六 2/20","晚餐"],["sun","主日 2/21","午餐"]]) {
+    const fees = row[day];
     if (!fees) continue;
     const section = el("section"); section.append(el("h3",name));
+    const trip = row.transport?.[day];
+    if (trip || fees[0] > 0) {
+      const info = el("dl", undefined, "bus-details");
+      info.append(el("dt","上車地點"), el("dd",trip?.stop || "資料暫未提供"));
+      if (day === "sun") {
+        info.append(el("dt","主日回程"), el("dd",trip?.returnTrip || "資料暫未提供"));
+      }
+      section.append(info);
+    }
     for (const [label,count,price,unit] of [["車位",fees[0],400,"個"],[meal+"便當",fees[1],150,"份"]]) {
       const line = el("div",undefined,"line");
       line.append(el("span",label+" "+count+" "+unit+" × "+price+" 元"),el("span",dollars(count*price)));

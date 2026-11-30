@@ -14,3 +14,4 @@
 
 .companions{margin:0;padding:0 1rem .65rem;color:#405b54;font-size:.9rem;overflow-wrap:anywhere}
 @media(max-width:460px){.companions{padding:0 .5rem .55rem}}
+.bus-details{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .8rem;margin:.4rem 0 .75rem;font-size:.94rem}.bus-details dt{color:#52655e}.bus-details dd{margin:0;font-weight:600;overflow-wrap:anywhere}

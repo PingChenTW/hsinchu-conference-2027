@@ -1,6 +1,26 @@
 // Public fields for the 2027 Hsinchu conference registration lookup.
 const GROUP_NAMES = Array.from("一二三四五六七八", n => "第"+n+"大組");
-const REQUIRED = ["資料狀態","所屬大組","所屬小區","報名姓名","週六報名總人數","主日報名總人數","週六搭車需車位數","週六葷便當","週六素便當","主日搭車需車位數","主日葷便當","主日素便當","週六車資","週六餐費","主日車資","主日餐費","💰 應繳總金額"];
+const REQUIRED = ["資料狀態","所屬大組","所屬小區","報名姓名","週六報名總人數","主日報名總人數","週六搭車需車位數","週六葷便當","週六素便當","主日搭車需車位數","主日葷便當","主日素便當","週六車資","週六餐費","主日車資","主日餐費","💰 應繳總金額",
+  "週六交通方式/站點","主日交通方式/站點","主日回程分流","週六兒童抱坐","主日兒童抱坐"];
+const BUS_STOPS = [
+  "工研院光復院區站牌", "清大南大校區", "大學加油站往光復路前方100公尺",
+  "中央路親水公園", "大鵬新城", "清大化學館圓環", "湳雅公園"
+];
+
+function publicBoardingStop(value) {
+  const label = String(value || "").normalize("NFKC").replace(/\s+/g, "");
+  const stop = label.replace(/^搭乘遊覽車[—–-]/, "").replace(/上車(?:\(\d+元\))?$/, "");
+  return BUS_STOPS.includes(stop) ? stop : "待確認";
+}
+
+function publicSundayReturn(value) {
+  const label = String(value || "").normalize("NFKC").replace(/\s+/g, "");
+  // Publish only a recognized choice and the time/service actually recorded on that row.
+  const choice = /^(參加|不參加)福音大會(?:\(((?:[01]\d|2[0-3]):[0-5]\d)(原車|加派)\))?$/.exec(label);
+  if (!choice) return "待確認";
+  return choice[1]+"福音大會"+(choice[2] ? "（"+choice[2]+" "+choice[3]+"）" : "");
+}
+
 function maskName(value) {
   const name=Array.from(String(value||"").normalize("NFC").replace(/[^\p{L}]/gu,""));
   if (!name.length) return "待核對";
@@ -121,7 +141,14 @@ function project(values,requestedGroup,readNames) {
       listedNames(row[adultCol]),
       childNamesOnRow(row[childCol], childCount, Number(row[sourceCol]), readNames)
     ]);
-    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total,companions});
+    function busTrip(day, amounts) {
+      if (!amounts || (amounts[0] === 0 && numeric(day+"兒童抱坐") === 0)) return null;
+      const trip = {stop: publicBoardingStop(get(day+"交通方式/站點"))};
+      if (day === "主日") trip.returnTrip = publicSundayReturn(get("主日回程分流"));
+      return trip;
+    }
+    const transport = {sat: busTrip("週六", sat), sun: busTrip("主日", sun)};
+    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total,companions,transport});
   }
   if (requestedGroup) {
     rows.sort((a,b)=>a.district.localeCompare(b.district,"zh-Hant",{numeric:true})||a.name.localeCompare(b.name,"zh-Hant"));
