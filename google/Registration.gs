@@ -106,6 +106,7 @@ function project(values,requestedGroup,readNames) {
   const positions=Object.fromEntries(REQUIRED.map(h=>[h,values[0].indexOf(h)]));
   if (Object.values(positions).includes(-1)) throw Error("費用工作表欄位有變更");
   const headers = values[0];
+  const subsidyCol = headers.indexOf("得少補助");
   const groupNamesCol = headers.indexOf("同行者姓名"), adultCol = headers.indexOf("同行成人姓名");
   const childCol = headers.indexOf("同行兒童姓名"), sourceCol = headers.indexOf("原始列號");
   const schoolCol = headers.indexOf("登錄學齡童"), preschoolCol = headers.indexOf("登錄學齡前");
@@ -134,7 +135,10 @@ function project(values,requestedGroup,readNames) {
     }
     const sat=fees("週六"),sun=fees("主日"),total=numeric("💰 應繳總金額");
     const sum=p=>p?p[0]*400+p[1]*150:0;
-    if ((!sat&&!sun) || sum(sat)+sum(sun)!==total)throw Error("日期或應繳金額需核對");
+    const rawSubsidy = subsidyCol < 0 ? null : row[subsidyCol];
+    const subsidy = rawSubsidy == null || String(rawSubsidy).trim() === "" ? 0 : Number(rawSubsidy);
+    if (!Number.isSafeInteger(subsidy) || subsidy < 0) throw Error("補助金額需核對");
+    if ((!sat && !sun) || sum(sat) + sum(sun) - subsidy !== total) throw Error("日期或應繳金額需核對");
     const childCount = Number(row[schoolCol]) + Number(row[preschoolCol]);
     const companions = publicCompanions([
       listedNames(row[groupNamesCol]),
@@ -148,7 +152,7 @@ function project(values,requestedGroup,readNames) {
       return trip;
     }
     const transport = {sat: busTrip("週六", sat), sun: busTrip("主日", sun)};
-    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total,companions,transport});
+    rows.push({district:publicDistrict(get("所屬小區")),name:maskName(get("報名姓名")),sat,sun,total,subsidy,companions,transport});
   }
   if (requestedGroup) {
     rows.sort((a,b)=>a.district.localeCompare(b.district,"zh-Hant",{numeric:true})||a.name.localeCompare(b.name,"zh-Hant"));

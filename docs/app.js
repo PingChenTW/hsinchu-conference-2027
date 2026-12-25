@@ -4,25 +4,36 @@ const group = byId("group"), filters = byId("filters"), result = byId("results")
 const statusLine = byId("status"), retry = byId("retry");
 const dayName = {sat:"只參加週六",both:"週六、主日都參加",sun:"只參加主日"};
 const dollars = (amount) => "NT$" + amount.toLocaleString("zh-TW");
+const seatFare = 400, mealFare = 150;
+const subsidyView = "subsidies";
 let rows = [], sequence = 0;
+let availableGroups = [], activeRequest;
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (cls) node.className = cls;
   return node;
 }
-async function read(groupId) {
+async function read(groupId, signal) {
   const endpoint = window.ROSTER_ENDPOINT;
   if (!endpoint) throw Error("Google 查詢服務尚未設定");
   const url = new URL(endpoint);
   if (groupId) url.searchParams.set("group", groupId);
-  const response = await fetch(url,{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
+  const response = await fetch(url,{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal});
   if (!response.ok) throw Error("unavailable");
   const data = await response.json();
   if (data.error) throw Error("invalid response");
   return data;
 }
-function breakdown(row) {
+function subsidyAmount(row) {
+  if (Number.isSafeInteger(row.subsidy) && row.subsidy >= 0) return row.subsidy;
+  // The deployed service validates that gross fees minus 得少補助 equals the payable total.
+  // Its earlier response omits the subsidy field but includes those validated fee components.
+  const gross = [row.sat, row.sun].reduce((sum, day) =>
+    day ? sum + day[0] * seatFare + day[1] * mealFare : sum, 0);
+  return gross - row.total;
+}
+function breakdown(row, subsidy) {
   const panel = el("div",undefined,"breakdown");
   for (const [day,name,meal] of [["sat","週六 2/20","晚餐"],["sun","主日 2/21","午餐"]]) {
     const fees = row[day];
@@ -37,14 +48,19 @@ function breakdown(row) {
       }
       section.append(info);
     }
-    for (const [label,count,price,unit] of [["車位",fees[0],400,"個"],[meal+"便當",fees[1],150,"份"]]) {
+    for (const [label,count,price,unit] of [["車位",fees[0],seatFare,"個"],[meal+"便當",fees[1],mealFare,"份"]]) {
       const line = el("div",undefined,"line");
       line.append(el("span",label+" "+count+" "+unit+" × "+price+" 元"),el("span",dollars(count*price)));
       section.append(line);
     }
     panel.append(section);
   }
-  const total = el("div",undefined,"subtotal"); total.append(el("strong","合計"),el("strong",dollars(row.total))); panel.append(total);
+  if (subsidy > 0) {
+    const line = el("div", undefined, "line subsidy-deduction");
+    line.append(el("span", "得榮少年補助折抵"), el("span", "−" + dollars(subsidy)));
+    panel.append(line);
+  }
+  const total = el("div",undefined,"subtotal"); total.append(el("strong",subsidy > 0 ? "折抵後應繳" : "合計"),el("strong",dollars(row.total))); panel.append(total);
   return panel;
 }
 function render() {
@@ -58,18 +74,59 @@ function render() {
   result.append(labels);
   visible.forEach((row,i) => {
     const entry=el("article",undefined,"entry"), summary=el("div",undefined,"summary");
-    const toggle=el("button","展開","detail-button"), panel=breakdown(row);
+    const subsidy = subsidyAmount(row);
+    const toggle=el("button","展開","detail-button"), panel=breakdown(row, subsidy);
     panel.id="fees-"+i;panel.hidden=true;toggle.type="button";toggle.setAttribute("aria-controls",panel.id);
     function sync() {toggle.textContent=panel.hidden?"展開":"收合";toggle.setAttribute("aria-expanded",String(!panel.hidden));toggle.setAttribute("aria-label",toggle.textContent+row.name+"的費用明細");}
     toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;sync();});sync();
     summary.append(el("span",row.district),el("strong",row.name),el("strong",dollars(row.total),"money"),toggle);
     entry.append(summary);
+    if (subsidy > 0) entry.append(el("p", "本筆含得少補助", "subsidy-note"));
     if (Array.isArray(row.companions) && row.companions.length) {
       entry.append(el("p", "同行者：" + row.companions.join("、"), "companions"));
     }
     entry.append(panel);
     result.append(entry);
   });
+}
+async function readSubsidies(signal) {
+  const entries = [];
+  // Limit simultaneous Apps Script executions, and retain the order of the group selector.
+  for (let i = 0; i < availableGroups.length; i += 3) {
+    const batch = availableGroups.slice(i, i + 3);
+    const responses = await Promise.all(batch.map(group => read(group.id, signal)));
+    responses.forEach((data, index) => {
+      if (!Array.isArray(data.rows)) throw Error("invalid group");
+      for (const row of data.rows) {
+        const amount = subsidyAmount(row);
+        if (amount > 0) entries.push({group:batch[index].label, district:row.district, name:row.name, amount, payable:row.total});
+      }
+    });
+  }
+  return entries;
+}
+function renderSubsidies(entries) {
+  const sum = entries.reduce((total, entry) => total + entry.amount, 0);
+  statusLine.textContent = "得少補助名單 · " + entries.length + " 筆報名 · 補助合計 " + dollars(sum);
+  if (!entries.length) {
+    result.append(el("p", "目前沒有含得少補助的報名。", "muted"));
+    return;
+  }
+  const table = el("table", undefined, "subsidy-table");
+  table.setAttribute("aria-label", "各大組得少補助名單");
+  const header = table.createTHead().insertRow();
+  for (const title of ["大組／小區", "報名姓名", "補助金額", "折抵後應繳"]) {
+    const cell = el("th", title); cell.scope = "col"; header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const entry of entries) {
+    const tr = body.insertRow();
+    tr.insertCell().append(el("span", entry.group), el("small", entry.district));
+    tr.insertCell().textContent = entry.name;
+    tr.insertCell().textContent = dollars(entry.amount);
+    tr.insertCell().textContent = dollars(entry.payable);
+  }
+  result.append(table);
 }
 function showHeadcounts(scope, counts) {
   const keys = ["unique", "sat", "sun"];
@@ -89,6 +146,9 @@ function showHeadcounts(scope, counts) {
 
 async function loadScope() {
   const id = group.value, request = ++sequence;
+  if (activeRequest) activeRequest.abort();
+  activeRequest = new AbortController();
+  const signal = activeRequest.signal;
   rows = [];
   result.replaceChildren();
   filters.hidden = true;
@@ -98,9 +158,14 @@ async function loadScope() {
     statusLine.textContent = "Google 試算表查詢服務尚未啟用。";
     return;
   }
-  statusLine.textContent = id ? "正在讀取名單與人數…" : "正在讀取全召會人數…";
+  statusLine.textContent = id === subsidyView ? "正在彙整各大組的得少補助名單…" : id ? "正在讀取名單與人數…" : "正在讀取全召會人數…";
   try {
-    const data = await read(id);
+    if (id === subsidyView) {
+      const entries = await readSubsidies(signal);
+      if (request === sequence) renderSubsidies(entries);
+      return;
+    }
+    const data = await read(id, signal);
     if (request !== sequence) return;
     if (!id) {
       if (!Array.isArray(data.groups)) throw Error("invalid index");
@@ -108,10 +173,11 @@ async function loadScope() {
         if (!/^g[1-8]$/.test(item.id)) throw Error("invalid group");
         return new Option(item.label, item.id);
       });
-      group.replaceChildren(new Option("請選擇大組", ""), ...options);
+      availableGroups = data.groups;
+      group.replaceChildren(new Option("請選擇查詢名單", ""), new Option("得少補助名單（全部大組）", subsidyView), ...options);
       group.disabled = options.length === 0;
       showHeadcounts("全召會", data.headcounts);
-      statusLine.textContent = options.length ? "請先選擇大組。" : "目前沒有有效報名。";
+      statusLine.textContent = options.length ? "請選擇大組或得少補助名單。" : "目前沒有有效報名。";
     } else {
       if (!Array.isArray(data.rows)) throw Error("invalid group");
       rows = data.rows;
@@ -122,7 +188,7 @@ async function loadScope() {
     byId("source").textContent = "名單來源：Google 試算表";
   } catch {
     if (request !== sequence) return;
-    statusLine.textContent = id ? "名單暫時無法讀取。" : "大組清單暫時無法讀取。";
+    statusLine.textContent = id === subsidyView ? "部分大組讀取失敗，請重新讀取完整補助名單。" : id ? "名單暫時無法讀取。" : "大組清單暫時無法讀取。";
     retry.hidden = false;
   }
 }
