@@ -23,7 +23,15 @@ async function read(groupId, signal) {
   if (!response.ok) throw Error("unavailable");
   const data = await response.json();
   if (data.error) throw Error("invalid response");
+  if (groupId && Array.isArray(data.rows)) attachAttendanceNotes(groupId, data.rows);
   return data;
+}
+const attendanceDates = {sat:"2/20 週六",sun:"2/21 主日",both:"2/20、2/21"};
+function appendAttendanceNotes(parent, notes) {
+  for (const note of notes || []) {
+    const label = note.holder ? "同行者 "+note.name+" 的點名系統報名姓名" : "點名系統報名姓名";
+    parent.append(el("p",label+"："+note.systemName+"（"+attendanceDates[note.days]+"）","attendance-note"));
+  }
 }
 function subsidyAmount(row) {
   if (Number.isSafeInteger(row.subsidy) && row.subsidy >= 0) return row.subsidy;
@@ -85,6 +93,7 @@ function render() {
     if (Array.isArray(row.companions) && row.companions.length) {
       entry.append(el("p", "同行者：" + row.companions.join("、"), "companions"));
     }
+    appendAttendanceNotes(entry, row.attendanceNotes);
     entry.append(panel);
     result.append(entry);
   });
@@ -99,7 +108,7 @@ async function readSubsidies(signal) {
       if (!Array.isArray(data.rows)) throw Error("invalid group");
       for (const row of data.rows) {
         const amount = subsidyAmount(row);
-        if (amount > 0) entries.push({group:batch[index].label, district:row.district, name:row.name, amount, payable:row.total});
+        if (amount > 0) entries.push({group:batch[index].label, district:row.district, name:row.name, amount, payable:row.total, attendanceNotes:row.attendanceNotes});
       }
     });
   }
@@ -122,7 +131,9 @@ function renderSubsidies(entries) {
   for (const entry of entries) {
     const tr = body.insertRow();
     tr.insertCell().append(el("span", entry.group), el("small", entry.district));
-    tr.insertCell().textContent = entry.name;
+    const nameCell = tr.insertCell();
+    nameCell.textContent = entry.name;
+    appendAttendanceNotes(nameCell, entry.attendanceNotes);
     tr.insertCell().textContent = dollars(entry.amount);
     tr.insertCell().textContent = dollars(entry.payable);
   }

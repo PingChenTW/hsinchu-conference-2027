@@ -21,6 +21,9 @@
 .subsidy-table th,.subsidy-table td{padding:.55rem .65rem;border-bottom:1px solid #d4ddd3;text-align:left;overflow-wrap:anywhere}
 .subsidy-table th{background:#e8f2ed;color:#18534a}
 .subsidy-table small{display:block;color:#52655e}
+.attendance-note{margin:0;padding:0 1rem .6rem;color:#24554a;font-size:.9rem;overflow-wrap:anywhere}
+.subsidy-table .attendance-note{padding:.15rem 0 0;font-size:.83rem}
+@media(max-width:460px){.entry .attendance-note{padding-inline:.5rem}}
 .subsidy-table :is(th,td):nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 .subsidy-table td:nth-child(n+3){white-space:nowrap}
 @media(max-width:460px){.subsidy-note{padding:0 .5rem .55rem}.subsidy-table{font-size:.85rem}.subsidy-table th,.subsidy-table td{padding:.5rem .25rem}}
