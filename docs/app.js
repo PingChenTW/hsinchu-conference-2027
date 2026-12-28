@@ -2,7 +2,13 @@
 const byId = (id) => document.getElementById(id);
 const group = byId("group"), filters = byId("filters"), result = byId("results");
 const statusLine = byId("status"), retry = byId("retry");
-const dayName = {sat:"只參加週六",both:"週六、主日都參加",sun:"只參加主日"};
+const dayFilters = {
+  allSat: row => Boolean(row.sat),
+  allSun: row => Boolean(row.sun),
+  sat: row => row.sat && !row.sun,
+  both: row => row.sat && row.sun,
+  sun: row => row.sun && !row.sat
+};
 const dollars = (amount) => "NT$" + amount.toLocaleString("zh-TW");
 const seatFare = 400, mealFare = 150;
 const subsidyView = "subsidies";
@@ -73,9 +79,9 @@ function breakdown(row, subsidy) {
 }
 function render() {
   result.replaceChildren();
-  const day = document.querySelector('input[name="day"]:checked').value;
-  const visible = rows.filter(r => (r.sat && r.sun ? "both" : r.sat ? "sat" : "sun") === day);
-  statusLine.textContent = group.selectedOptions[0].textContent+" · "+dayName[day]+" · "+visible.length+" 筆報名";
+  const selectedDay = document.querySelector('input[name="day"]:checked');
+  const visible = rows.filter(dayFilters[selectedDay.value]);
+  statusLine.textContent = group.selectedOptions[0].textContent+" · "+selectedDay.labels[0].textContent.trim()+" · "+visible.length+" 筆報名";
   if (!visible.length) {result.append(el("p","這個大組在此日期沒有報名資料。","muted"));return;}
   const labels = el("div",undefined,"table-header");labels.setAttribute("aria-hidden","true");
   for (const [s,c] of [["小區",""],["姓名",""],["應繳金額","money"],["明細",""]]) labels.append(el("span",s,c));
