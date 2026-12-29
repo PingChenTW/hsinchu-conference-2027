@@ -11,6 +11,8 @@ const seatFare = 400, mealFare = 150;
 const subsidyView = "subsidies";
 let rows = [], sequence = 0;
 let availableGroups = [], activeRequest, indexRequest;
+const viewButtons = filters.querySelectorAll("button[data-view]");
+let selectedView = "allSat";
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -64,30 +66,26 @@ function appendAttendanceNotes(parent, notes, dayFilter) {
   }
 }
 
-function renderGroupProxies(groupId, day) {
-  const panel = byId("group-proxies"), content = byId("proxy-rows");
-  const notes = (confirmedAttendanceByGroup[groupId] || []).filter(note => registrationName(note, day));
-  content.replaceChildren();
-  panel.hidden = notes.length === 0;
-  if (panel.hidden) return;
-  const label = day === "sat" ? "週六" : "主日";
-  byId("proxy-summary").textContent = "本大組代報名單（" + label + " " + notes.length + " 位）";
+function renderAssignmentTable(title, headers, records) {
+  statusLine.textContent = group.selectedOptions[0].textContent + " · " + title + " · " + records.length + " 位";
+  if (!records.length) {
+    result.append(el("p", "目前沒有這個大組的" + title + "。", "muted"));
+    return;
+  }
   const table = el("table", undefined, "roster-table");
-  table.setAttribute("aria-label", group.selectedOptions[0].textContent + label + "代報名單");
+  table.setAttribute("aria-label", group.selectedOptions[0].textContent + title);
   const header = table.createTHead().insertRow();
-  for (const title of ["小區", "實際參加者", label + "代報姓名"]) {
-    const cell = el("th", title);
+  for (const text of headers) {
+    const cell = el("th", text);
     cell.scope = "col";
     header.append(cell);
   }
   const body = table.createTBody();
-  for (const note of notes) {
+  for (const record of records) {
     const row = body.insertRow();
-    row.insertCell().textContent = note.district;
-    row.insertCell().textContent = note.name;
-    row.insertCell().textContent = registrationName(note, day);
+    for (const value of record) row.insertCell().textContent = value;
   }
-  content.append(table);
+  result.append(table);
 }
 function subsidyAmount(row) {
   if (Number.isSafeInteger(row.subsidy) && row.subsidy >= 0) return row.subsidy;
@@ -129,10 +127,26 @@ function breakdown(row, subsidy) {
 }
 function render() {
   result.replaceChildren();
-  const selectedDay = document.querySelector('input[name="day"]:checked');
-  const visible = rows.filter(dayFilters[selectedDay.value]);
-  renderGroupProxies(group.value, selectedDay.value === "allSat" ? "sat" : "sun");
-  statusLine.textContent = group.selectedOptions[0].textContent+" · "+selectedDay.labels[0].textContent.trim()+" · "+visible.length+" 筆報名";
+  if (selectedView === "proxies") {
+    const entries = (confirmedAttendanceByGroup[group.value] || []).map(note => [
+      note.district, note.name, registrationName(note,"sat") || "—", registrationName(note,"sun") || "—"
+    ]);
+    renderAssignmentTable("代報名單（兩日）", ["小區","實際參加者","週六代報姓名","主日代報姓名"], entries);
+    byId("source").textContent = "資料來源：已核對的代報紀錄。「—」表示當天沒有代報。";
+    return;
+  }
+  if (selectedView === "reserves") {
+    const entries = (confirmedReservesByGroup[group.value] || []).map(note => [
+      note.district, note.name, note.days === "sun" ? "—" : "已報名", note.days === "sat" ? "—" : "已報名"
+    ]);
+    renderAssignmentTable("備用名單", ["小區","備用姓名","2/20 週六","2/21 主日"], entries);
+    byId("source").textContent = "資料來源：官方點名系統已報名的臨時備用名額。";
+    return;
+  }
+  byId("source").textContent = "名單來源：Google 試算表";
+  const visible = rows.filter(dayFilters[selectedView]);
+  const dayLabel = selectedView === "allSat" ? "週六名單" : "主日名單";
+  statusLine.textContent = group.selectedOptions[0].textContent+" · "+dayLabel+" · "+visible.length+" 筆報名";
   if (!visible.length) {result.append(el("p","這個大組在此日期沒有報名資料。","muted"));return;}
   const labels = el("div",undefined,"table-header");labels.setAttribute("aria-hidden","true");
   for (const [s,c] of [["小區",""],["姓名",""],["應繳金額","money"],["明細",""]]) labels.append(el("span",s,c));
@@ -150,7 +164,7 @@ function render() {
     if (Array.isArray(row.companions) && row.companions.length) {
       entry.append(el("p", "同行者：" + row.companions.join("、"), "companions"));
     }
-    appendAttendanceNotes(entry, row.attendanceNotes, selectedDay.value);
+    appendAttendanceNotes(entry, row.attendanceNotes, selectedView);
     entry.append(panel);
     result.append(entry);
   });
@@ -222,8 +236,6 @@ async function loadScope() {
   filters.hidden = true;
   retry.hidden = true;
   byId("headcounts").hidden = true;
-  byId("group-proxies").hidden = true;
-  byId("proxy-rows").replaceChildren();
   byId("source").textContent = "";
   if (!window.ROSTER_ENDPOINT) {
     statusLine.textContent = "Google 試算表查詢服務尚未啟用。";
@@ -241,6 +253,7 @@ async function loadScope() {
     if (!id) {
       showHeadcounts("全召會", data.headcounts);
       statusLine.textContent = availableGroups.length ? "請選擇查詢名單。" : "目前沒有有效報名。";
+      byId("source").textContent = "名單來源：Google 試算表";
     } else {
       if (!Array.isArray(data.rows)) throw Error("invalid group");
       rows = data.rows;
@@ -248,7 +261,6 @@ async function loadScope() {
       filters.hidden = false;
       render();
     }
-    byId("source").textContent = "名單來源：Google 試算表";
   } catch {
     if (request !== sequence) return;
     statusLine.textContent = id === subsidyView ? "部分大組讀取失敗，請重新讀取完整補助名單。" : id ? "名單暫時無法讀取。" : "大組清單暫時無法讀取。";
@@ -256,7 +268,13 @@ async function loadScope() {
   }
 }
 group.addEventListener("change", loadScope);
-document.querySelectorAll('input[name="day"]').forEach(input => input.addEventListener("change", render));
+for (const button of viewButtons) {
+  button.addEventListener("click", () => {
+    selectedView = button.dataset.view;
+    for (const item of viewButtons) item.setAttribute("aria-pressed", String(item === button));
+    render();
+  });
+}
 retry.addEventListener("click", loadScope);
 if (window.location?.hash === "#proxies") {
   window.history.replaceState(null, "", window.location.pathname + window.location.search);

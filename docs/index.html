@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#164c48"><title>2027 國際華語特會 新竹市召會 各大組報名查詢</title>
-<link rel="stylesheet" href="style.css?v=group-proxies"><script src="config.js" defer></script><script src="attendance-notes.js?v=5" defer></script><script src="app.js?v=group-proxies" defer></script>
+<link rel="stylesheet" href="style.css?v=group-views"><script src="config.js" defer></script><script src="attendance-notes.js?v=6" defer></script><script src="app.js?v=group-views" defer></script>
 </head>
 <body><header><div class="wrap"><h1>2027 國際華語特會 新竹市召會 各大組報名查詢</h1><p>2 月 20 日（週六）至 2 月 21 日（主日）</p></div></header>
 <main class="wrap"><section class="lookup" aria-labelledby="lookup-title"><h2 id="lookup-title">報名與費用查詢</h2>
@@ -19,13 +19,11 @@
 <p>來源：正式總表「統計總覽」</p>
 <p id="headcount-note" class="muted" hidden>人數統計暫未提供。</p>
 </section>
-<div id="filters" hidden><fieldset><legend>參加日期</legend><div class="days">
-<label><input type="radio" name="day" value="allSat" checked><span>周六名單</span></label>
-<label><input type="radio" name="day" value="allSun"><span>主日名單</span></label>
-</div></fieldset></div>
-<details id="group-proxies" class="group-proxies" hidden>
-<summary id="proxy-summary">本大組代報名單</summary>
-<div id="proxy-rows"></div>
-</details></section>
+<div id="filters" class="view-buttons" role="group" aria-label="名單種類" hidden>
+<button type="button" data-view="allSat" aria-pressed="true" aria-controls="results">週六名單</button>
+<button type="button" data-view="allSun" aria-pressed="false" aria-controls="results">主日名單</button>
+<button type="button" data-view="proxies" aria-pressed="false" aria-controls="results">代報名單（兩日）</button>
+<button type="button" data-view="reserves" aria-pressed="false" aria-controls="results">備用名單</button>
+</div></section>
 <p id="status" role="status" aria-live="polite">正在讀取大組清單…</p><button id="retry" type="button" hidden>重新讀取</button>
 <div id="results"></div><p id="source"></p></main></body></html>

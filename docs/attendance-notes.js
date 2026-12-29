@@ -86,6 +86,49 @@ const confirmedAttendanceByGroup = {
   ]
 };
 
+const confirmedReservesByGroup = {
+  g1: [
+    {"district":"114","name":"邱O如","days":"both"},
+    {"district":"114","name":"高O循","days":"both"},
+    {"district":"青一","name":"張O苓","days":"both"}
+  ],
+  g2: [
+    {"district":"213","name":"任OO惠","days":"both"},
+    {"district":"223","name":"高OO如","days":"both"},
+    {"district":"224","name":"任OO璟","days":"both"}
+  ],
+  g3: [
+    {"district":"311","name":"王O華","days":"both"},
+    {"district":"311","name":"王OO遠","days":"both"},
+    {"district":"311","name":"傅O騰","days":"both"}
+  ],
+  g4: [
+    {"district":"413","name":"蔡O惠","days":"both"},
+    {"district":"414","name":"黃O彬","days":"both"},
+    {"district":"415","name":"林O君","days":"both"}
+  ],
+  g5: [
+    {"district":"511","name":"劉O瑜","days":"both"},
+    {"district":"512","name":"林O妮","days":"both"},
+    {"district":"525","name":"趙O意","days":"both"}
+  ],
+  g6: [
+    {"district":"611","name":"賴OO雯","days":"both"},
+    {"district":"612","name":"林O如","days":"both"},
+    {"district":"622","name":"徐O蓁","days":"both"}
+  ],
+  g7: [
+    {"district":"712","name":"邱OO盼","days":"both"},
+    {"district":"714","name":"張O鴻","days":"both"},
+    {"district":"722","name":"林O民","days":"both"}
+  ],
+  g8: [
+    {"district":"812","name":"楊O甄","days":"both"},
+    {"district":"812","name":"周O翔","days":"both"},
+    {"district":"812","name":"郭OO雲","days":"both"}
+  ]
+};
+
 function attachAttendanceNotes(groupId, rows) {
   for (const note of confirmedAttendanceByGroup[groupId] || []) {
     const candidates = rows.filter(row => {
