@@ -8,7 +8,7 @@ const confirmedAttendanceByGroup = {
   ],
   g2: [
     {"district":"213","name":"MOOa","systemName":"葉O雯","days":"sun"},
-    {"district":"213","name":"陳O獻","systemName":"陳O光","days":"sun"},
+    {"district":"213","name":"陳O獻","systemName":"廖O明","days":"sun"},
     {"district":"223","name":"蔣O恩","systemName":"梁OO涵","days":"both"},
     {"district":"224","name":"游O恩","systemName":"王O正","days":"both"},
     {"district":"224","name":"嚴O綸","systemName":"鍾O賢","days":"both","holder":"嚴O民"}
