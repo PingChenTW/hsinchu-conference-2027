@@ -33,8 +33,10 @@ async function read(groupId, signal) {
   return data;
 }
 const attendanceDates = {sat:"2/20 週六",sun:"2/21 主日",both:"2/20、2/21"};
-function appendAttendanceNotes(parent, notes) {
+function appendAttendanceNotes(parent, notes, dayFilter) {
   for (const note of notes || []) {
+    if (dayFilter === "allSat" && note.days === "sun") continue;
+    if (dayFilter === "allSun" && note.days === "sat") continue;
     const label = note.holder ? "同行者 "+note.name+" 的點名系統報名姓名" : "點名系統報名姓名";
     parent.append(el("p",label+"："+note.systemName+"（"+attendanceDates[note.days]+"）","attendance-note"));
   }
@@ -99,7 +101,7 @@ function render() {
     if (Array.isArray(row.companions) && row.companions.length) {
       entry.append(el("p", "同行者：" + row.companions.join("、"), "companions"));
     }
-    appendAttendanceNotes(entry, row.attendanceNotes);
+    appendAttendanceNotes(entry, row.attendanceNotes, selectedDay.value);
     entry.append(panel);
     result.append(entry);
   });

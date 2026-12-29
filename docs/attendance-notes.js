@@ -4,6 +4,9 @@
 const confirmedAttendanceByGroup = {
   g1: [
     {"district":"114","name":"唐O","systemName":"焦OO君","days":"sat"},
+    {"district":"124","name":"石O美","systemName":"李O岑","days":"both"},
+    {"district":"124","name":"賴O珍","systemName":"張OO華","days":"sat","registrationDays":"both"},
+    {"district":"124","name":"賴O珍","systemName":"林OO霞","days":"sun","registrationDays":"both"},
     {"district":"青一","name":"呂O娟","systemName":"潘O綱","days":"sun"}
   ],
   g2: [
@@ -17,7 +20,8 @@ const confirmedAttendanceByGroup = {
     {"district":"311","name":"劉O璋","systemName":"蔡O然","days":"both"},
     {"district":"311","name":"李O從","systemName":"吳O璇","days":"sun"},
     {"district":"311","name":"林O蓮","systemName":"楊O慧","days":"sun"},
-    {"district":"311","name":"温O樺","systemName":"劉O麟","days":"sun"}
+    {"district":"311","name":"温O樺","systemName":"劉O麟","days":"sun"},
+    {"district":"322","name":"張O泓","systemName":"李O博","days":"both"}
   ],
   g4: [
     {"district":"413","name":"劉O罡","systemName":"彭O珍","days":"both"},
@@ -30,6 +34,7 @@ const confirmedAttendanceByGroup = {
     {"district":"416","name":"ROOz","systemName":"陳OO好","days":"both"},
     {"district":"416","name":"陳O衛","systemName":"郭O","days":"both","holder":"ROOz"},
     {"district":"416","name":"陳O勝","systemName":"高O綾","days":"both"},
+    {"district":"416","name":"黃O莉","systemName":"余O悅","days":"both","holder":"黃O興"},
     {"district":"417","name":"殷O芬","systemName":"李OO惠","days":"both"},
     {"district":"417","name":"傅O聖","systemName":"施O勝","days":"both"}
   ],
@@ -61,6 +66,9 @@ const confirmedAttendanceByGroup = {
     {"district":"713","name":"高O徽","systemName":"蘇O仁","days":"both"},
     {"district":"714","name":"王O慈","systemName":"黃O豪","days":"both"},
     {"district":"714","name":"富OO代","systemName":"陳O姝","days":"both"},
+    {"district":"721","name":"張O聆","systemName":"鄭OO善","days":"both","holder":"林O加"},
+    {"district":"721","name":"蔡O儒","systemName":"周O平","days":"both"},
+    {"district":"721","name":"陳O和","systemName":"周O文","days":"both","holder":"陳O凱"},
     {"district":"722","name":"吳O毅","systemName":"劉OO淳","days":"sat","holder":"邱O潔"},
     {"district":"722","name":"邱O潔","systemName":"鍾O庭","days":"sat"},
     {"district":"722","name":"黃O彧","systemName":"鄭O純","days":"both","holder":"廖O婷"},
@@ -70,7 +78,12 @@ const confirmedAttendanceByGroup = {
     {"district":"青七","name":"鄭O軒","systemName":"呂OO文","days":"both"}
   ],
   g8: [
-    {"district":"812","name":"黃O喬","systemName":"張O麟","days":"both"}
+    {"district":"811","name":"張O棣","systemName":"駱O釵","days":"both"},
+    {"district":"812","name":"黃O喬","systemName":"張O麟","days":"both"},
+    {"district":"812","name":"宋O彤","systemName":"彭O麗","days":"both","holder":"宋O瑾"},
+    {"district":"812","name":"宋O霆","systemName":"郭O彬","days":"both","holder":"宋O瑾"},
+    {"district":"812","name":"林O道","systemName":"陳O均","days":"both"},
+    {"district":"812","name":"陳O惠","systemName":"呂O熙","days":"both"}
   ]
 };
 
@@ -88,7 +101,7 @@ function attachAttendanceNotes(groupId, rows) {
     if (candidates.length !== 1) continue;
     const row = candidates[0];
     const days = row.sat && row.sun ? "both" : row.sat ? "sat" : row.sun ? "sun" : "";
-    if (days !== note.days && !(note.holder && days === "both")) continue;
+    if (days !== (note.registrationDays || note.days) && !(note.holder && days === "both")) continue;
     (row.attendanceNotes ||= []).push(note);
   }
 }
