@@ -9,7 +9,6 @@ const dayFilters = {
 const dollars = (amount) => "NT$" + amount.toLocaleString("zh-TW");
 const seatFare = 400, mealFare = 150;
 const subsidyView = "subsidies";
-const proxyView = "proxies";
 let rows = [], sequence = 0;
 let availableGroups = [], activeRequest, indexRequest;
 function el(tag, text, cls) {
@@ -40,7 +39,8 @@ function readGroupIndex() {
       });
       const selected = group.value;
       availableGroups = data.groups;
-      group.replaceChildren(new Option("請選擇查詢名單", ""), new Option("代報名單（全部大組）", proxyView), new Option("得少補助名單（全部大組）", subsidyView), ...options);
+      group.replaceChildren(new Option("請選擇查詢名單", ""), new Option("得少補助名單（全部大組）", subsidyView), ...options);
+      group.disabled = options.length === 0;
       group.value = selected;
       return data;
     }).finally(() => { indexRequest = undefined; });
@@ -64,34 +64,30 @@ function appendAttendanceNotes(parent, notes, dayFilter) {
   }
 }
 
-function renderProxyList() {
-  const table = el("table", undefined, "roster-table proxy-table");
-  table.setAttribute("aria-label", "全部大組代報名單");
+function renderGroupProxies(groupId, day) {
+  const panel = byId("group-proxies"), content = byId("proxy-rows");
+  const notes = (confirmedAttendanceByGroup[groupId] || []).filter(note => registrationName(note, day));
+  content.replaceChildren();
+  panel.hidden = notes.length === 0;
+  if (panel.hidden) return;
+  const label = day === "sat" ? "週六" : "主日";
+  byId("proxy-summary").textContent = "本大組代報名單（" + label + " " + notes.length + " 位）";
+  const table = el("table", undefined, "roster-table");
+  table.setAttribute("aria-label", group.selectedOptions[0].textContent + label + "代報名單");
   const header = table.createTHead().insertRow();
-  for (const title of ["大組／小區", "實際參加者", "2/20 週六代報姓名", "2/21 主日代報姓名"]) {
+  for (const title of ["小區", "實際參加者", label + "代報姓名"]) {
     const cell = el("th", title);
     cell.scope = "col";
     header.append(cell);
   }
-  let participants = 0, saturday = 0, sunday = 0;
-  for (const [id, notes] of Object.entries(confirmedAttendanceByGroup)) {
-    const groupLabel = "第" + "一二三四五六七八"[Number(id.slice(1)) - 1] + "大組";
-    const body = table.createTBody();
-    for (const note of notes) {
-      const sat = registrationName(note, "sat"), sun = registrationName(note, "sun");
-      const row = body.insertRow();
-      row.insertCell().append(el("span", groupLabel), el("small", note.district));
-      row.insertCell().textContent = note.name;
-      row.insertCell().textContent = sat || "—";
-      row.insertCell().textContent = sun || "—";
-      participants++;
-      if (sat) saturday++;
-      if (sun) sunday++;
-    }
+  const body = table.createTBody();
+  for (const note of notes) {
+    const row = body.insertRow();
+    row.insertCell().textContent = note.district;
+    row.insertCell().textContent = note.name;
+    row.insertCell().textContent = registrationName(note, day);
   }
-  statusLine.textContent = "代報名單 · 共 " + participants + " 位 · 週六 " + saturday + " 位 · 主日 " + sunday + " 位";
-  result.replaceChildren(table);
-  byId("source").textContent = "資料來源：已核對的代報紀錄。「—」表示當天沒有代報。";
+  content.append(table);
 }
 function subsidyAmount(row) {
   if (Number.isSafeInteger(row.subsidy) && row.subsidy >= 0) return row.subsidy;
@@ -135,6 +131,7 @@ function render() {
   result.replaceChildren();
   const selectedDay = document.querySelector('input[name="day"]:checked');
   const visible = rows.filter(dayFilters[selectedDay.value]);
+  renderGroupProxies(group.value, selectedDay.value === "allSat" ? "sat" : "sun");
   statusLine.textContent = group.selectedOptions[0].textContent+" · "+selectedDay.labels[0].textContent.trim()+" · "+visible.length+" 筆報名";
   if (!visible.length) {result.append(el("p","這個大組在此日期沒有報名資料。","muted"));return;}
   const labels = el("div",undefined,"table-header");labels.setAttribute("aria-hidden","true");
@@ -225,10 +222,8 @@ async function loadScope() {
   filters.hidden = true;
   retry.hidden = true;
   byId("headcounts").hidden = true;
-  if (id === proxyView) {
-    renderProxyList();
-    return;
-  }
+  byId("group-proxies").hidden = true;
+  byId("proxy-rows").replaceChildren();
   byId("source").textContent = "";
   if (!window.ROSTER_ENDPOINT) {
     statusLine.textContent = "Google 試算表查詢服務尚未啟用。";
@@ -260,24 +255,10 @@ async function loadScope() {
     retry.hidden = false;
   }
 }
-group.addEventListener("change", () => {
-  const url = new URL(window.location.href);
-  if (group.value === proxyView) url.hash = proxyView;
-  else if (url.hash === "#proxies") url.hash = "";
-  window.history.replaceState(null, "", url);
-  loadScope();
-});
+group.addEventListener("change", loadScope);
 document.querySelectorAll('input[name="day"]').forEach(input => input.addEventListener("change", render));
 retry.addEventListener("click", loadScope);
-function openLinkedList() {
-  if (window.location?.hash === "#proxies") {
-    group.value = proxyView;
-    loadScope();
-  } else if (group.value === proxyView) {
-    group.value = "";
-    loadScope();
-  }
+if (window.location?.hash === "#proxies") {
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 loadScope();
-openLinkedList();
-window.addEventListener("hashchange", openLinkedList);

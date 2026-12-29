@@ -21,7 +21,9 @@
 .roster-table th,.roster-table td{padding:.55rem .65rem;border-bottom:1px solid #d4ddd3;text-align:left;overflow-wrap:anywhere}
 .roster-table th{background:#e8f2ed;color:#18534a}
 .roster-table small{display:block;color:#52655e}
-.proxy-table tbody+tbody{border-top:2px solid #a7bdb1}
+.group-proxies{margin-top:1rem;border-top:1px solid #d4ddd3}
+.group-proxies summary{padding:.65rem 0;color:#18534a;cursor:pointer;font-weight:650}
+.group-proxies summary:focus-visible{outline:3px solid #ac7426;outline-offset:2px}
 .attendance-note{margin:0;padding:0 1rem .6rem;color:#24554a;font-size:.9rem;overflow-wrap:anywhere}
 .subsidy-table .attendance-note{padding:.15rem 0 0;font-size:.83rem}
 @media(max-width:460px){.entry .attendance-note{padding-inline:.5rem}}
