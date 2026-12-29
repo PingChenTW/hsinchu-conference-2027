@@ -5,8 +5,7 @@ const confirmedAttendanceByGroup = {
   g1: [
     {"district":"114","name":"唐O","systemName":"焦OO君","days":"sat"},
     {"district":"124","name":"石O美","systemName":"李O岑","days":"both"},
-    {"district":"124","name":"賴O珍","systemName":"張OO華","days":"sat","registrationDays":"both"},
-    {"district":"124","name":"賴O珍","systemName":"林OO霞","days":"sun","registrationDays":"both"},
+    {"district":"124","name":"賴O珍","systemNames":{"sat":"張OO華","sun":"林OO霞"},"days":"both"},
     {"district":"青一","name":"呂O娟","systemName":"潘O綱","days":"sun"}
   ],
   g2: [
@@ -39,7 +38,7 @@ const confirmedAttendanceByGroup = {
     {"district":"417","name":"傅O聖","systemName":"施O勝","days":"both"}
   ],
   g5: [
-    {"district":"511","name":"趟O","systemName":"劉O瑗","days":"both"},
+    {"district":"511","name":"趙O","systemName":"劉O瑗","days":"both"},
     {"district":"512","name":"吳O霖","systemName":"謝OO敏","days":"both"},
     {"district":"525","name":"尹O歆","systemName":"謝O琦","days":"both","holder":"施O宇"}
   ],
@@ -101,7 +100,7 @@ function attachAttendanceNotes(groupId, rows) {
     if (candidates.length !== 1) continue;
     const row = candidates[0];
     const days = row.sat && row.sun ? "both" : row.sat ? "sat" : row.sun ? "sun" : "";
-    if (days !== (note.registrationDays || note.days) && !(note.holder && days === "both")) continue;
+    if (days !== note.days && !(note.holder && days === "both")) continue;
     (row.attendanceNotes ||= []).push(note);
   }
 }

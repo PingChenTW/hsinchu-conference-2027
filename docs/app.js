@@ -5,15 +5,14 @@ const statusLine = byId("status"), retry = byId("retry");
 const dayFilters = {
   allSat: row => Boolean(row.sat),
   allSun: row => Boolean(row.sun),
-  sat: row => row.sat && !row.sun,
-  both: row => row.sat && row.sun,
-  sun: row => row.sun && !row.sat
+  both: row => row.sat && row.sun
 };
 const dollars = (amount) => "NT$" + amount.toLocaleString("zh-TW");
 const seatFare = 400, mealFare = 150;
 const subsidyView = "subsidies";
+const proxyView = "proxies";
 let rows = [], sequence = 0;
-let availableGroups = [], activeRequest;
+let availableGroups = [], activeRequest, indexRequest;
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -32,14 +31,68 @@ async function read(groupId, signal) {
   if (groupId && Array.isArray(data.rows)) attachAttendanceNotes(groupId, data.rows);
   return data;
 }
+function readGroupIndex() {
+  if (!indexRequest) {
+    indexRequest = read("").then(data => {
+      if (!Array.isArray(data.groups)) throw Error("invalid index");
+      const options = data.groups.map(item => {
+        if (!/^g[1-8]$/.test(item.id)) throw Error("invalid group");
+        return new Option(item.label, item.id);
+      });
+      const selected = group.value;
+      availableGroups = data.groups;
+      group.replaceChildren(new Option("請選擇查詢名單", ""), new Option("代報名單（全部大組）", proxyView), new Option("得少補助名單（全部大組）", subsidyView), ...options);
+      group.value = selected;
+      return data;
+    }).finally(() => { indexRequest = undefined; });
+  }
+  return indexRequest;
+}
 const attendanceDates = {sat:"2/20 週六",sun:"2/21 主日",both:"2/20、2/21"};
+function registrationName(note, day) {
+  if (note.days !== "both" && note.days !== day) return "";
+  return note.systemNames ? note.systemNames[day] : note.systemName;
+}
 function appendAttendanceNotes(parent, notes, dayFilter) {
   for (const note of notes || []) {
-    if (dayFilter === "allSat" && note.days === "sun") continue;
-    if (dayFilter === "allSun" && note.days === "sat") continue;
     const label = note.holder ? "同行者 "+note.name+" 的點名系統報名姓名" : "點名系統報名姓名";
-    parent.append(el("p",label+"："+note.systemName+"（"+attendanceDates[note.days]+"）","attendance-note"));
+    const days = note.systemNames ? ["sat","sun"] : [note.days];
+    for (const day of days) {
+      if (dayFilter === "allSat" && day === "sun") continue;
+      if (dayFilter === "allSun" && day === "sat") continue;
+      parent.append(el("p",label+"："+registrationName(note, day)+"（"+attendanceDates[day]+"）","attendance-note"));
+    }
   }
+}
+
+function renderProxyList() {
+  const table = el("table", undefined, "roster-table proxy-table");
+  table.setAttribute("aria-label", "全部大組代報名單");
+  const header = table.createTHead().insertRow();
+  for (const title of ["大組／小區", "實際參加者", "2/20 週六代報姓名", "2/21 主日代報姓名"]) {
+    const cell = el("th", title);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  let participants = 0, saturday = 0, sunday = 0;
+  for (const [id, notes] of Object.entries(confirmedAttendanceByGroup)) {
+    const groupLabel = "第" + "一二三四五六七八"[Number(id.slice(1)) - 1] + "大組";
+    const body = table.createTBody();
+    for (const note of notes) {
+      const sat = registrationName(note, "sat"), sun = registrationName(note, "sun");
+      const row = body.insertRow();
+      row.insertCell().append(el("span", groupLabel), el("small", note.district));
+      row.insertCell().textContent = note.name;
+      row.insertCell().textContent = sat || "—";
+      row.insertCell().textContent = sun || "—";
+      participants++;
+      if (sat) saturday++;
+      if (sun) sunday++;
+    }
+  }
+  statusLine.textContent = "代報名單 · 共 " + participants + " 位 · 週六 " + saturday + " 位 · 主日 " + sunday + " 位";
+  result.replaceChildren(table);
+  byId("source").textContent = "資料來源：已核對的代報紀錄。「—」表示當天沒有代報。";
 }
 function subsidyAmount(row) {
   if (Number.isSafeInteger(row.subsidy) && row.subsidy >= 0) return row.subsidy;
@@ -129,7 +182,7 @@ function renderSubsidies(entries) {
     result.append(el("p", "目前沒有含得少補助的報名。", "muted"));
     return;
   }
-  const table = el("table", undefined, "subsidy-table");
+  const table = el("table", undefined, "roster-table subsidy-table");
   table.setAttribute("aria-label", "各大組得少補助名單");
   const header = table.createTHead().insertRow();
   for (const title of ["大組／小區", "報名姓名", "補助金額", "折抵後應繳"]) {
@@ -173,6 +226,11 @@ async function loadScope() {
   filters.hidden = true;
   retry.hidden = true;
   byId("headcounts").hidden = true;
+  if (id === proxyView) {
+    renderProxyList();
+    return;
+  }
+  byId("source").textContent = "";
   if (!window.ROSTER_ENDPOINT) {
     statusLine.textContent = "Google 試算表查詢服務尚未啟用。";
     return;
@@ -184,19 +242,11 @@ async function loadScope() {
       if (request === sequence) renderSubsidies(entries);
       return;
     }
-    const data = await read(id, signal);
+    const data = id ? await read(id, signal) : await readGroupIndex();
     if (request !== sequence) return;
     if (!id) {
-      if (!Array.isArray(data.groups)) throw Error("invalid index");
-      const options = data.groups.map(item => {
-        if (!/^g[1-8]$/.test(item.id)) throw Error("invalid group");
-        return new Option(item.label, item.id);
-      });
-      availableGroups = data.groups;
-      group.replaceChildren(new Option("請選擇查詢名單", ""), new Option("得少補助名單（全部大組）", subsidyView), ...options);
-      group.disabled = options.length === 0;
       showHeadcounts("全召會", data.headcounts);
-      statusLine.textContent = options.length ? "請選擇大組或得少補助名單。" : "目前沒有有效報名。";
+      statusLine.textContent = availableGroups.length ? "請選擇查詢名單。" : "目前沒有有效報名。";
     } else {
       if (!Array.isArray(data.rows)) throw Error("invalid group");
       rows = data.rows;
@@ -211,7 +261,24 @@ async function loadScope() {
     retry.hidden = false;
   }
 }
-group.addEventListener("change", loadScope);
+group.addEventListener("change", () => {
+  const url = new URL(window.location.href);
+  if (group.value === proxyView) url.hash = proxyView;
+  else if (url.hash === "#proxies") url.hash = "";
+  window.history.replaceState(null, "", url);
+  loadScope();
+});
 document.querySelectorAll('input[name="day"]').forEach(input => input.addEventListener("change", render));
 retry.addEventListener("click", loadScope);
+function openLinkedList() {
+  if (window.location?.hash === "#proxies") {
+    group.value = proxyView;
+    loadScope();
+  } else if (group.value === proxyView) {
+    group.value = "";
+    loadScope();
+  }
+}
 loadScope();
+openLinkedList();
+window.addEventListener("hashchange", openLinkedList);
