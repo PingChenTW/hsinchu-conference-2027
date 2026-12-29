@@ -4,8 +4,7 @@ const group = byId("group"), filters = byId("filters"), result = byId("results")
 const statusLine = byId("status"), retry = byId("retry");
 const dayFilters = {
   allSat: row => Boolean(row.sat),
-  allSun: row => Boolean(row.sun),
-  both: row => row.sat && row.sun
+  allSun: row => Boolean(row.sun)
 };
 const dollars = (amount) => "NT$" + amount.toLocaleString("zh-TW");
 const seatFare = 400, mealFare = 150;
